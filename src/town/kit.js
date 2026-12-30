@@ -86,10 +86,11 @@ export class Kit {
     const a = unit(cross(f, Math.abs(f[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), b = cross(a, f), t = r() * 6.28, cs = Math.cos(t) * size / 2, sn = Math.sin(t) * size / 2, U = add(mul(a, cs), mul(b, sn)), W = add(mul(a, -sn), mul(b, cs)), i = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => this.vert(g, add(p, add(mul(U, u), mul(W, v))), n, u * 0.5 + 0.5, v * 0.5 + 0.5, c, k));
     g.tri(i[0], i[1], i[2]); g.tri(i[0], i[2], i[3]);
   }
-  /** Invisible collision box in the current frame, standing on y. */
-  solid(x, y, z, w, h, d) {
+  /** Invisible collision box in the current frame, standing on y. `roof` ([px, pz]) slopes its top down from the middle, per metre along x and z. */
+  solid(x, y, z, w, h, d, roof) {
     const [wx, wy, wz] = this.world([x, y, z]), yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw)), q = Math.round(yaw / (Math.PI / 2)), flat = Math.abs(yaw - q * (Math.PI / 2)) < 1e-6, [a, b] = flat && q % 2 ? [d, w] : [w, d];
-    this.boxes.push(flat ? { min: [wx - a / 2, wy, wz - b / 2], max: [wx + a / 2, wy + h, wz + b / 2] } : turned({ min: [-w / 2, wy, -d / 2], max: [w / 2, wy + h, d / 2] }, wx, wz, yaw));
+    const box = flat ? { min: [wx - a / 2, wy, wz - b / 2], max: [wx + a / 2, wy + h, wz + b / 2] } : turned({ min: [-w / 2, wy, -d / 2], max: [w / 2, wy + h, d / 2] }, wx, wz, yaw);
+    if (roof) { const [px, pz] = flat && q % 2 ? [roof[1], roof[0]] : roof; box.roof = { px, pz }; } this.boxes.push(box);
   }
   /**
    * Finished geometries for a material, one per square of ground, so that what is out of view is not drawn.

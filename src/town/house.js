@@ -54,6 +54,7 @@ export function roof(k, W, D, y, o) {
     if (q === 0) { const e0 = pt(i, 0, side, 0.13), e1 = pt(i + 1, 0, side, 0.13); k.quad('roof', side > 0 ? [e0, e1, b, a] : [e1, e0, a, b], [[0, 0], [0.5, 0], [0.5, 0.05], [0, 0.05]], [0.7, 0.7, 0.8, 0.8], o.c); }
   }
   for (const e of [0, nx]) for (const side of [1, -1]) for (let q = 0; q < ns; q++) { const a = pt(e, q / ns, side, 0.1), b = pt(e, (q + 1) / ns, side, 0.1), x = (e ? 1 : -1) * 0.03; k.beam('timber', [a[0] + x, a[1], a[2]], [b[0] + x, b[1], b[2]], 0.07, 0.26, { c: o.timber }); }
+  { const e = eave * 0.72, low = 0.16; k.solid(0, y + 0.08 - e * o.pitch - low, 0, L, rise + e * o.pitch + low, D + 2 * e, [0, o.pitch]); } // what the hero runs on: the same slope, out to the eaves
   k.tube('roof', Array.from({ length: nx + 1 }, (_, i) => V.add(pt(i, 1, 1), [0, 0.01, 0])), Array(nx + 1).fill(0.13), 6, { c: o.c, sh: () => 0.95 });
   return y + rise;
 }
@@ -68,7 +69,7 @@ function gable(k, W, D, y, o, side) {
 }
 
 /** Chimney from y0 to y1. */
-export function chimney(k, x, z, y0, y1, w = 0.75) { k.box('wall', x, y0, z, w, y1 - y0, w, { t: 0.9 }); k.smoke?.push(k.world([x, y1 + 0.6, z])); k.box('wall', x, y1, z, w + 0.2, 0.18, w + 0.2, { c: 0xffeedd }); for (const s of [-1, 1]) k.lathe('paint', x + s * w * 0.2, y1 + 0.18, z, [[0.12, 0], [0.1, 0.36], [0.13, 0.4], [0.09, 0.4]], 8, { c: 0xa8573c }); }
+export function chimney(k, x, z, y0, y1, w = 0.75) { k.solid(x, y0, z, w + 0.1, y1 - y0 + 0.2, w + 0.1); k.box('wall', x, y0, z, w, y1 - y0, w, { t: 0.9 }); k.smoke?.push(k.world([x, y1 + 0.6, z])); k.box('wall', x, y1, z, w + 0.2, 0.18, w + 0.2, { c: 0xffeedd }); for (const s of [-1, 1]) k.lathe('paint', x + s * w * 0.2, y1 + 0.18, z, [[0.12, 0], [0.1, 0.36], [0.13, 0.4], [0.09, 0.4]], 8, { c: 0xa8573c }); }
 
 /**
  * Build a whole house in the current frame.
@@ -88,7 +89,7 @@ export function house(k, o) {
   }
   const front = o.gableFront, rw = front ? D : W, rd = front ? W : D, turn = front ? Math.PI / 2 : 0, q = { ...o, c: o.roofC, over: 0.42 }; let top = y;
   k.at(0, 0, 0, turn, () => {
-    for (const s of [-1, 1]) gable(k, rw, rd, y, q, s); top = roof(k, rw, rd, y, q); const rise = top - y; for (const [a, b] of [[0, 0.8], [0.33, 0.48], [0.66, 0.2]]) k.solid(0, y + rise * a, 0, rw, rise * 0.34, rd * b);
+    for (const s of [-1, 1]) gable(k, rw, rd, y, q, s); top = roof(k, rw, rd, y, q); const rise = top - y;
     for (let i = 0; i < (o.dormers ?? 0); i++) for (const s of front ? [1, -1] : [1]) dormer(k, ((i + 0.5) / o.dormers - 0.5) * rw * 0.72, y + rise * 0.16, s * rd * 0.40, s, rise, rd, q);
     if (o.chimney) chimney(k, rw * (o.chimney > 0 ? 0.3 : -0.3), rd * 0.12, y + rise * 0.55, top + 0.95);
   });
@@ -99,7 +100,7 @@ export function house(k, o) {
 /** Small window house on the roof slope. */
 function dormer(k, x, y, z, s, rise, rd, o) {
   k.at(x, y, z, s > 0 ? 0 : Math.PI, () => {
-    const w = 1.25, h = 1.0, d = Math.min(1.9, rd * 0.34); k.box('plaster', 0, 0, -d / 2, w, h, d, { c: o.plaster, t: 0.8, skip: ['-y', '+y', '-z'] }); window_(k, 0, 0.22, 0, 0.72, 0.68, { timber: o.timber, lit: o.r() < 0.3, r: o.r });
+    const w = 1.25, h = 1.0, d = Math.min(1.9, rd * 0.34); k.solid(0, 0, -d / 2, w, h, d); k.box('plaster', 0, 0, -d / 2, w, h, d, { c: o.plaster, t: 0.8, skip: ['-y', '+y', '-z'] }); window_(k, 0, 0.22, 0, 0.72, 0.68, { timber: o.timber, lit: o.r() < 0.3, r: o.r });
     for (const e of [-1, 1]) k.box('timber', e * (w / 2 - 0.05), 0, 0, 0.12, h, 0.1, { c: o.timber }); const g = 0.62; k.quad('plaster', [[-w / 2, h, 0], [w / 2, h, 0], [0, h + g, 0]], [[0, 0], [0.3, 0], [0.15, 0.15]], [0.9, 0.9, 0.7], o.plaster);
     k.at(0, 0, -d / 2, Math.PI / 2, () => roof(k, d, w, h, { ...o, pitch: g / (w / 2), over: 0.22, eave: 0.2, sag: 0.02 }));
   });

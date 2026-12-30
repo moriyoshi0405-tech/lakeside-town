@@ -1,9 +1,9 @@
 /** The giant flowering tree: trunk with buttress roots, arching limbs, and thousands of blossom cards. */
 import { V, rand } from './kit.js';
 
-/** @returns {{centre:number[], tips:number[][]}} canopy centre and the points that carry blossom */
+/** @returns {{centre:number[], tips:number[][], boughs:number[][]}} canopy centre, the points that carry blossom, and strong points on the main limbs */
 export function giantTree(k, o) {
-  const r = rand(o.seed), S = o.scale ?? 1, tips = [], { add, mul, unit } = V, N = (a) => (r() - 0.5) * 2 * a;
+  const r = rand(o.seed), S = o.scale ?? 1, tips = [], boughs = [], { add, mul, unit } = V, N = (a) => (r() - 0.5) * 2 * a;
   // trunk: lobed at the foot, slowly twisting
   const H = 10.5 * S, n = 15, path = Array.from({ length: n }, (_, i) => { const t = i / (n - 1); return [Math.sin(t * 2.6) * 0.75 * S, t * H - 0.5, Math.sin(t * 1.9 + 1) * 0.5 * S - 0.42 * S]; });
   k.tube('bark', path, (a, i) => { const t = i / (n - 1), foot = Math.exp(-t * 6.5), tw = a + t * 1.5; return S * (1.75 - 0.55 * t + 0.35 * t * t * t + foot * 1.5) * (1 + (0.07 + 0.24 * foot) * Math.sin(tw * 6 + 0.6) + 0.05 * Math.sin(tw * 13 + 2) + 0.03 * Math.sin(tw * 23)); }, 44, { sh: (i) => 0.62 + 0.38 * Math.min(1, i / 5) });
@@ -15,14 +15,14 @@ export function giantTree(k, o) {
   const cap = (p) => { const dx = p[0] - top[0], dz = p[2] - top[2], q = Math.hypot(dx, dz), f = Math.min(1, (18.6 * S) / q), x = top[0] + dx * f, z = top[2] + dz * f; return [x, Math.max(9.3 * S, Math.min(p[1], dome(x, z) - 0.7)), z]; }, limb = (from, d, len, r0, r1, bend, seg, m) => { let p = from, u = unit(d); const pts = [p], step = len / m; for (let i = 0; i < m; i++) { u = unit(add(u, add(mul(bend, 1.1 / m), [N(0.17), N(0.12), N(0.17)]))); p = cap(add(p, mul(u, step))); pts.push(p); } if (seg > 4 || Math.hypot(from[0] - top[0], from[2] - top[2]) < 14 * S) k.tube('bark', pts, pts.map((_, i) => r0 + (r1 - r0) * (i / m) ** 0.75), seg, { sh: (i) => 0.8 - 0.25 * (i / m) }); return pts; };
   const limbs = 9;
   for (let i = 0; i < limbs; i++) {
-    const a = (i / limbs) * 6.283 + N(0.3), lead = i % 3 === 0, from = add(path[lead ? n - 1 : n - 2 - (i % 2)], [0, -0.35 * S, 0]), len = (lead ? 12.5 : 15.5) * S * (0.9 + r() * 0.2), d = [Math.cos(a), lead ? 1.35 : 0.62, Math.sin(a)], main = limb(from, d, len, (lead ? 0.78 : 0.72) * S, 0.2 * S, [Math.cos(a) * 0.5, lead ? 0.1 : 0.02, Math.sin(a) * 0.5], 12, 9);
+    const a = (i / limbs) * 6.283 + N(0.3), lead = i % 3 === 0, from = add(path[lead ? n - 1 : n - 2 - (i % 2)], [0, -0.35 * S, 0]), len = (lead ? 12.5 : 15.5) * S * (0.9 + r() * 0.2), d = [Math.cos(a), lead ? 1.35 : 0.62, Math.sin(a)], main = limb(from, d, len, (lead ? 0.78 : 0.72) * S, 0.2 * S, [Math.cos(a) * 0.5, lead ? 0.1 : 0.02, Math.sin(a) * 0.5], 12, 9); boughs.push(main[4], main[7]);
     for (let q = 2; q < main.length; q++) for (const side of q === main.length - 1 ? [0, 1, -1] : [1, -1]) {
       const u = unit(V.sub(main[q], main[q - 1])), sd = unit(V.cross(u, [0, 1, 0])), t = q / (main.length - 1), dir = add(add(mul(u, 0.7), mul(sd, side * (0.9 + r() * 0.4))), [0, 0.25 + r() * 0.5, 0]), L = (6.6 - 2.6 * t) * S * (0.8 + r() * 0.4), sub = limb(main[q], dir, L, (0.26 - 0.12 * t) * S, 0.05 * S, [0, side ? -0.05 : 0.2, 0], 7, 5);
       for (let e = 2; e < sub.length; e++) { tips.push(sub[e]); if (e > 2) { const w = unit([N(1), 0.3 + N(0.6), N(1)]), l = (1.6 + r() * 1.7) * S, z = limb(sub[e], w, l, 0.06 * S, 0.02 * S, [0, -0.1, 0], 4, 2); tips.push(z[2]); } }
     }
   }
   for (let i = 0; i < 420; i++) { const a = i * 2.39996, q = Math.sqrt((i + 0.5) / 420) * 19.2 * S, x = top[0] + Math.cos(a) * q + N(0.5), z = top[2] + Math.sin(a) * q + N(0.5); tips.push([x, dome(x, z) - r() * 0.9, z]); }
-  return { centre: add(top, [0, 3.2 * S, 0]), tips };
+  return { centre: add(top, [0, 3.2 * S, 0]), tips, boughs };
 }
 
 /** Hang blossom on the tips. `density` scales the number of cards; fewer cards are made larger. */
