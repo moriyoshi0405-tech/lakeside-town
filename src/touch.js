@@ -1,4 +1,4 @@
-/** Touch controls: a stick under the left thumb, look and pinch on the right, and a jump button. */
+/** Touch controls: a stick under the left thumb, look and pinch on the right, and buttons for jumping and for the wire. */
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Turn a finger offset in pixels into a direction (x right, y forward) with strength `m` 0–1. */
@@ -14,19 +14,20 @@ export function stickSpeed(s, move, cfg) {
   return move.walk + (move.run - move.walk) * clamp((s.m - cfg.walkUntil) / (cfg.runAt - cfg.walkUntil), 0, 1);
 }
 
-/** Feeds touches into an Input: sets `stick`, adds to `dx/dy/wheel`, and presses jump. */
+/** Feeds touches into an Input: sets `stick`, adds to `dx/dy/wheel`, and presses jump and wire. */
 export class TouchControls {
   /**
    * @param {object} input shared input state
-   * @param {{view:EventTarget, jump:EventTarget, width:()=>number, show:(s:object|null)=>void, used:(what:string)=>void}} ui
+   * @param {{view:EventTarget, jump:EventTarget, wire?:EventTarget, width:()=>number, show:(s:object|null)=>void, used:(what:string)=>void}} ui
    * @param {object} cfg CONFIG.touch
    */
   constructor(input, ui, cfg) {
-    this.input = input; this.ui = ui; this.cfg = cfg; this.base = null; this.looks = new Map(); this.jumpId = null; this.pinch = 0;
+    this.input = input; this.ui = ui; this.cfg = cfg; this.base = null; this.looks = new Map(); this.jumpId = this.wireId = null; this.pinch = 0;
     const touch = (f) => (e) => { if (e.pointerType !== 'touch') return; e.preventDefault(); f(e); };
     ui.view.addEventListener('pointerdown', touch((e) => this.down(e)));
     ui.jump.addEventListener('pointerdown', touch((e) => { if (this.jumpId !== null) return; this.jumpId = e.pointerId; this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY }); input.jump = true; input.keys.add('Space'); ui.used('jump'); }));
-    for (const el of [ui.view, ui.jump]) {
+    ui.wire?.addEventListener('pointerdown', touch((e) => { if (this.wireId !== null) return; this.wireId = e.pointerId; this.looks.set(e.pointerId, { x: e.clientX, y: e.clientY }); input.shoot('touch'); ui.used('wire'); }));
+    for (const el of [ui.view, ui.jump, ...(ui.wire ? [ui.wire] : [])]) {
       el.addEventListener('pointermove', touch((e) => this.move(e)));
       for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, touch((e) => this.up(e)));
     }
@@ -39,8 +40,8 @@ export class TouchControls {
     if (this.base?.id === e.pointerId) return this.steer(e);
     const p = this.looks.get(e.pointerId); if (!p) return;
     const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-    const free = [...this.looks].filter(([id]) => id !== this.jumpId).map(([, q]) => q);
-    if (free.length >= 2 && e.pointerId !== this.jumpId) { // two fingers: closer together moves the camera away
+    const free = [...this.looks].filter(([id]) => id !== this.jumpId && id !== this.wireId).map(([, q]) => q);
+    if (free.length >= 2 && e.pointerId !== this.jumpId && e.pointerId !== this.wireId) { // two fingers: closer together moves the camera away
       const d = Math.hypot(free[0].x - free[1].x, free[0].y - free[1].y); if (this.pinch > 0 && d > 0) this.input.wheel += Math.log(this.pinch / d) * this.cfg.pinch; this.pinch = d; this.ui.used('pinch');
     } else { this.input.dx += dx * this.cfg.look; this.input.dy += dy * this.cfg.look; this.ui.used('look'); }
   }
@@ -52,8 +53,9 @@ export class TouchControls {
   up(e) {
     if (this.base?.id === e.pointerId) { this.base = null; this.input.stick = null; this.ui.show(null); }
     if (this.jumpId === e.pointerId) { this.jumpId = null; this.input.keys.delete('Space'); }
+    if (this.wireId === e.pointerId) { this.wireId = null; this.input.pull.delete('touch'); }
     this.looks.delete(e.pointerId); this.pinch = 0;
   }
   /** Let go of everything, e.g. when the phone rings or the page is hidden. */
-  release() { this.base = null; this.looks.clear(); this.pinch = 0; this.input.stick = null; if (this.jumpId !== null) { this.jumpId = null; this.input.keys.delete('Space'); } this.ui.show(null); }
+  release() { this.base = null; this.looks.clear(); this.pinch = 0; this.input.stick = null; if (this.jumpId !== null) { this.jumpId = null; this.input.keys.delete('Space'); } this.wireId = null; this.input.pull?.clear(); this.ui.show(null); }
 }
